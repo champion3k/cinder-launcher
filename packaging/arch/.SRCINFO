@@ -13,6 +13,6 @@ pkgbase = cinder-launcher-bin
 	conflicts = cinder-launcher
 	options = !strip
 	source_x86_64 = https://github.com/champion3k/cinder-launcher/releases/download/v2.6.0/cinder-launcher-2.6.0-linux-x86_64.tar.gz
-	sha256sums_x86_64 = 934c61ef4e5ca851ee6b83214dc15677f8ea6f848a61b7e7fea08bf32b6b7a6f
+	sha256sums_x86_64 = bcb187d194d9f67a04f90ae46f084e17b2064d1b77eab4d52099dad8c01d705a
 
 pkgname = cinder-launcher-bin
