@@ -200,7 +200,14 @@ fn rule_matches(rule: &Value) -> bool {
     let os = rule.get("os");
     if let Some(os) = os {
         if let Some(name) = os.get("name").and_then(Value::as_str) {
-            if name != "windows" {
+            let host = if cfg!(windows) {
+                "windows"
+            } else if cfg!(target_os = "macos") {
+                "osx"
+            } else {
+                "linux"
+            };
+            if name != host {
                 return false;
             }
         }
@@ -285,8 +292,16 @@ fn library_artifact(library: &Value) -> Option<(String, String, Option<String>, 
 }
 
 fn library_native(library: &Value) -> Option<(String, String, Option<String>, Option<u64>)> {
-    let natives = library.get("natives")?.get("windows")?.as_str()?;
-    let classifier = natives.replace("${arch}", "64");
+    let os_key = if cfg!(windows) {
+        "windows"
+    } else if cfg!(target_os = "macos") {
+        "osx"
+    } else {
+        "linux"
+    };
+    let natives = library.get("natives")?.get(os_key)?.as_str()?;
+    let arch = if cfg!(target_arch = "x86") { "32" } else { "64" };
+    let classifier = natives.replace("${arch}", arch);
     if let Some(download) = library
         .get("downloads")
         .and_then(|d| d.get("classifiers"))
@@ -743,6 +758,9 @@ pub async fn install_instance(id: &str, emit: &Emit) -> Result<Value, String> {
         .unwrap_or("vanilla")
         .to_string();
     if loader == "horizon" {
+        if cfg!(not(windows)) {
+            return Err("Horizon-сборки доступны только на Windows".into());
+        }
         return crate::horizon::install(&instance, id, emit).await;
     }
     let mc_version = instance
@@ -982,7 +1000,8 @@ fn classpath_of(root: &Path, resolved: &Resolved) -> Result<String, String> {
         .join(&resolved.jar_id)
         .join(format!("{}.jar", resolved.jar_id));
     entries.push(jar.to_string_lossy().to_string());
-    Ok(entries.join(";"))
+    let separator = if cfg!(windows) { ";" } else { ":" };
+    Ok(entries.join(separator))
 }
 
 pub async fn launch_instance(
@@ -1041,6 +1060,9 @@ pub async fn launch_instance(
     let _ = crate::backups::backup_worlds(id, None).await;
 
     if loader == "horizon" {
+        if cfg!(not(windows)) {
+            return Err("Horizon-сборки доступны только на Windows".into());
+        }
         if auth.ely {
             return Err(
                 "Ely.by не поддерживается в Horizon-сборках: выберите Microsoft или офлайн-аккаунт"
@@ -1141,7 +1163,10 @@ pub async fn launch_instance(
         ("launcher_version", launcher_version.to_string()),
         ("classpath", classpath.clone()),
         ("library_directory", root.join("libraries").to_string_lossy().to_string()),
-        ("classpath_separator", ";".to_string()),
+        (
+            "classpath_separator",
+            if cfg!(windows) { ";" } else { ":" }.to_string(),
+        ),
         (
             "resolution_width",
             launch_settings
@@ -1424,6 +1449,7 @@ where
 }
 
 /// Windows picks the GPU per executable via the DirectX UserGpuPreference registry key.
+#[cfg(windows)]
 fn apply_gpu_preference(java_path: &str, settings: &Value) {
     let preference = settings
         .get("gpuPreference")
@@ -1452,6 +1478,9 @@ fn apply_gpu_preference(java_path: &str, settings: &Value) {
     }
     let _ = command.output();
 }
+
+#[cfg(not(windows))]
+fn apply_gpu_preference(_java_path: &str, _settings: &Value) {}
 
 fn strip_ansi(text: &str) -> String {    let mut out = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();

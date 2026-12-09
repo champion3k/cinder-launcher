@@ -22,12 +22,30 @@ pub struct Paths {
     pub logs: PathBuf,
 }
 
+#[cfg(windows)]
+fn data_root() -> PathBuf {
+    std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+}
+
+#[cfg(not(windows))]
+fn data_root() -> PathBuf {
+    std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME").map(|home| {
+                PathBuf::from(home)
+                    .join(".local")
+                    .join("share")
+            })
+        })
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+}
+
 impl Paths {
     pub fn get() -> Self {
-        let root = std::env::var_os("APPDATA")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
-            .join("CINDER LAUNCHER");
+        let root = data_root().join("CINDER LAUNCHER");
         Self {
             settings: root.join("settings.json"),
             accounts: root.join("accounts.json"),
@@ -106,6 +124,11 @@ pub fn write_json(path: &Path, value: &serde_json::Value) -> Result<(), String> 
     let text = serde_json::to_string_pretty(value).map_err(|e| e.to_string())?;
     let tmp = path.with_extension("json.tmp");
     fs::write(&tmp, text).map_err(|e| e.to_string())?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600));
+    }
     fs::rename(&tmp, path).map_err(|e| e.to_string())
 }
 

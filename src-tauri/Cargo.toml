@@ -1,9 +1,9 @@
 [package]
 name = "cinder-launcher"
 version = "2.6.0"
+license = "MIT"
 description = "CINDER LAUNCHER — personal Minecraft launcher"
 authors = ["vladt"]
-license = "UNLICENSED"
 edition = "2021"
 rust-version = "1.92"
 

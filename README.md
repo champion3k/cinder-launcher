@@ -12,11 +12,13 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Windows-10%2F11%20x64-0078D4?logo=windows11&logoColor=white" alt="Windows x64" />
+  <img src="https://img.shields.io/badge/Linux-x64-FCC624?logo=linux&logoColor=black" alt="Linux x64" />
   <img src="https://img.shields.io/badge/Rust-1.92%2B-DEA584?logo=rust&logoColor=white" alt="Rust" />
   <img src="https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white" alt="Tauri" />
   <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React" />
   <img src="https://img.shields.io/badge/установщик-4.6%20МБ-5FB87A" alt="installer size" />
   <img src="https://img.shields.io/badge/холодный%20старт-~0.3%20с-E2591F" alt="cold start" />
+  <img src="https://img.shields.io/badge/лицензия-MIT-5FB87A" alt="MIT" />
   <img src="https://img.shields.io/github/downloads/champion3k/cinder-launcher/total?label=скачиваний&color=E2591F&logo=github" alt="downloads" />
 </p>
 
@@ -77,19 +79,51 @@
 - **Бэкапы миров**: ZIP до запуска, восстановление, ротация;
 - **Discord Rich Presence** и автообновление через GitHub Releases;
 - **Оформление**: темы (акцент и цвета), отдельный пункт «Фоны» — 6 анимированных пиксельных сцен (Осень, Зима, Лето, Вечер, Ночь, Полдень) или своя картинка, «жидкое стекло», плотность, масштаб 80–130 %;
-- **Настройки запуска**: размер окна игры и лаунчера, авто-память (¼ ОЗУ), выбор видеокарты, действие при запуске игры, журнал событий, полная команда, анализ крашей, фильтры списка версий;- трей, автозапуск, single instance, сворачивание в трей.
+- **Настройки запуска**: размер окна игры и лаунчера, авто-память (¼ ОЗУ), выбор видеокарты, действие при запуске игры, журнал событий, полная команда, анализ крашей, фильтры списка версий;
+- **Интеграция с ОС**: трей, автозапуск, single instance, сворачивание в трей.
 
 ## Установка
 
-Готовый установщик: `src-tauri/target/release/bundle/nsis/CINDER LAUNCHER_2.6.0_x64-setup.exe` (≈4,6 МБ).
+Готовые файлы — в [Releases](https://github.com/champion3k/cinder-launcher/releases/latest).
 
-- Windows 10/11 x64, WebView2 (в Windows 11 уже есть);
+**Windows 10/11 x64** (≈4,6 МБ):
+
+- `CINDER LAUNCHER_2.6.0_x64-setup.exe` — установщик, ставится в `%LOCALAPPDATA%\CINDER LAUNCHER`;
+- `CINDER LAUNCHER 2.6.0 portable.exe` — портативная версия;
+- WebView2 в Windows 11 уже есть, в Windows 10 установщик его скачает;
 - установщик не подписан — SmartScreen предупредит;
 - данные живут в `%APPDATA%\CINDER LAUNCHER` и совместимы между версиями.
 
+**Linux x64** (Arch, Ubuntu 22.04+):
+
+- `cinder-launcher-2.6.0-linux-x86_64.tar.gz` — бинарник, `.desktop` и иконка;
+- `.AppImage`, `.deb`, `.rpm` — из релиза;
+- данные живут в `$XDG_DATA_HOME/CINDER LAUNCHER` (обычно `~/.local/share/CINDER LAUNCHER`).
+
+### Arch Linux
+
+```bash
+git clone https://github.com/champion3k/cinder-launcher.git
+cd cinder-launcher/packaging/arch
+makepkg -si
+```
+
+PKGBUILD `cinder-launcher-bin` ставит бинарник, меню, иконку и зависимости: `webkit2gtk-4.1`, `gtk3`, `libayatana-appindicator`.
+
+Вручную из релиза:
+
+```bash
+tar -xzf cinder-launcher-2.6.0-linux-x86_64.tar.gz
+sudo install -Dm755 cinder-launcher /usr/bin/cinder-launcher
+sudo install -Dm644 cinder-launcher.desktop /usr/share/applications/cinder-launcher.desktop
+sudo install -Dm644 cinder-launcher.png /usr/share/icons/hicolor/512x512/apps/cinder-launcher.png
+```
+
+Ограничения Linux-сборки: Bedrock Edition и Horizon-сборки доступны только на Windows; Discord Rich Presence пока не подключён; токены аккаунтов лежат в файле с правами `600`, но без системного шифрования (на Windows — DPAPI).
+
 ## Сборка из исходников
 
-Нужны Node.js 20+, Rust 1.92+ (MSVC), WebView2.
+Нужны Node.js 20+, Rust 1.92+, WebView2 (Windows) или WebKitGTK 4.1 (Linux).
 
 ```powershell
 npm ci
@@ -97,12 +131,14 @@ npm run dev      # tauri dev
 npm run build    # release + NSIS
 ```
 
+Linux: `npm run build` собирает `.deb`, `.AppImage` и `.rpm` (конфиг `src-tauri/tauri.linux.conf.json`).
+
 ## Аккаунты
 
 | Тип | Как работает |
 | --- | --- |
-| Microsoft | вход по коду устройства (нужен свой Azure Client ID), refresh-токен в DPAPI |
-| Ely.by | логин/пароль, сессия через [authlib-injector](https://github.com/yushijinhun/authlib-injector) на `authserver.ely.by`, токен в DPAPI, пароль не хранится |
+| Microsoft | вход по коду устройства (нужен свой Azure Client ID), refresh-токен в DPAPI (Windows) или в файле с правами `600` (Linux) |
+| Ely.by | логин/пароль, сессия через [authlib-injector](https://github.com/yushijinhun/authlib-injector) на `authserver.ely.by`, токен хранится так же, пароль не хранится |
 | Оффлайн | ник, UUID по правилам `OfflinePlayer:` |
 
 ## Обновления лаунчера
@@ -182,4 +218,4 @@ npm run build    # release + NSIS
 
 ## Лицензия
 
-Личный проект (`UNLICENSED`). Не связан с Mojang Studios и Microsoft. Minecraft — товарный знак Mojang Studios.
+[MIT](LICENSE) © 2026 vladt. Проект не связан с Mojang Studios и Microsoft. Minecraft — товарный знак Mojang Studios.

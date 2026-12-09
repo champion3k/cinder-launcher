@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=CINDER LAUNCHER
+GenericName=Minecraft Launcher
+Comment=Minecraft launcher built with Rust and Tauri
+Exec=cinder-launcher
+Icon=cinder-launcher
+Terminal=false
+Categories=Game;
+Keywords=minecraft;launcher;mods;
+StartupWMClass=CINDER LAUNCHER
+StartupNotify=true

@@ -73,6 +73,9 @@ fn parse_packages(text: &str) -> Vec<Value> {
 }
 
 pub async fn status() -> Result<Value, String> {
+    if cfg!(not(windows)) {
+        return Err("Bedrock Edition доступен только на Windows".into());
+    }
     let script = format!(
         "$ErrorActionPreference='SilentlyContinue'; \
          $p = Get-AppxPackage {}; \
@@ -115,6 +118,9 @@ fn external_server_uri(server: &Value) -> Result<String, String> {
 }
 
 pub async fn launch(server: Option<&Value>) -> Result<Value, String> {
+    if cfg!(not(windows)) {
+        return Err("Bedrock Edition доступен только на Windows".into());
+    }
     let state = status().await?;
     if !state.get("installed").and_then(Value::as_bool).unwrap_or(false) {
         return Err(
@@ -136,10 +142,16 @@ pub async fn launch(server: Option<&Value>) -> Result<Value, String> {
 }
 
 pub fn open_store() -> Result<(), String> {
+    if cfg!(not(windows)) {
+        return Err("Microsoft Store доступен только на Windows".into());
+    }
     open::that(STORE_URI).map_err(|e| format!("Не удалось открыть Microsoft Store: {e}"))
 }
 
 pub async fn install_appx(path: &str) -> Result<Value, String> {
+    if cfg!(not(windows)) {
+        return Err("Установка .appx доступна только на Windows".into());
+    }
     let source = Path::new(path);
     if !source.exists() {
         return Err("Файл не найден".into());

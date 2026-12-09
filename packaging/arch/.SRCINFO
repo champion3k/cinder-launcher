@@ -1,0 +1,18 @@
+pkgbase = cinder-launcher-bin
+	pkgdesc = Minecraft launcher built with Rust (Tauri 2) and React
+	pkgver = 2.6.0
+	pkgrel = 1
+	url = https://github.com/champion3k/cinder-launcher
+	arch = x86_64
+	license = MIT
+	depends = webkit2gtk-4.1
+	depends = gtk3
+	depends = libayatana-appindicator
+	depends = hicolor-icon-theme
+	provides = cinder-launcher
+	conflicts = cinder-launcher
+	options = !strip
+	source_x86_64 = https://github.com/champion3k/cinder-launcher/releases/download/v2.6.0/cinder-launcher-2.6.0-linux-x86_64.tar.gz
+	sha256sums_x86_64 = SKIP
+
+pkgname = cinder-launcher-bin

@@ -71,7 +71,7 @@ fn app_info() -> Value {
     json!({
         "version": env!("CARGO_PKG_VERSION"),
         "paths": paths::Paths::get().value(),
-        "platform": "win32"
+        "platform": std::env::consts::OS
     })
 }
 
@@ -175,6 +175,7 @@ fn apply_window_size(window: &WebviewWindow, settings: &Value) {
     let _ = window.set_size(LogicalSize::new(width as f64, height as f64));
 }
 
+#[cfg(windows)]
 fn apply_autostart(enabled: bool) {    let exe = std::env::current_exe().unwrap_or_default();
     let key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
     let mut command = std::process::Command::new("reg");
@@ -199,6 +200,29 @@ fn apply_autostart(enabled: bool) {    let exe = std::env::current_exe().unwrap_
         command.creation_flags(0x08000000);
     }
     let _ = command.output();
+}
+
+#[cfg(not(windows))]
+fn apply_autostart(enabled: bool) {
+    let exe = std::env::current_exe().unwrap_or_default();
+    let config = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config"))
+        })
+        .unwrap_or_else(|| PathBuf::from("."));
+    let dir = config.join("autostart");
+    let file = dir.join("cinder-launcher.desktop");
+    if enabled {
+        let _ = std::fs::create_dir_all(&dir);
+        let body = format!(
+            "[Desktop Entry]\nType=Application\nName=CINDER LAUNCHER\nComment=Minecraft launcher\nExec=\"{}\"\nTerminal=false\nX-GNOME-Autostart-enabled=true\n",
+            exe.display()
+        );
+        let _ = std::fs::write(file, body);
+    } else {
+        let _ = std::fs::remove_file(file);
+    }
 }
 
 #[tauri::command]

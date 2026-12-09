@@ -4,7 +4,7 @@
   "version": "2.6.0",
   "description": "Personal Minecraft launcher",
   "author": "vladt",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {

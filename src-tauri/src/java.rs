@@ -13,18 +13,52 @@ fn cache() -> &'static Mutex<Option<(Instant, Vec<Value>)>> {
 }
 
 pub fn javaw_of(java: &Path) -> PathBuf {
-    let name = java
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    if name == "java.exe" {
-        java.with_file_name("javaw.exe")
+    #[cfg(windows)]
+    {
+        let name = java
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if name == "java.exe" {
+            return java.with_file_name("javaw.exe");
+        }
+    }
+    java.to_path_buf()
+}
+
+fn java_bin_name() -> &'static str {
+    if cfg!(windows) {
+        "java.exe"
     } else {
-        java.to_path_buf()
+        "java"
     }
 }
 
+fn is_java_exe(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .map(|name| {
+            if cfg!(windows) {
+                name.eq_ignore_ascii_case("java.exe")
+            } else {
+                name == "java"
+            }
+        })
+        .unwrap_or(false)
+}
+
+fn mojang_target_key() -> &'static str {
+    if cfg!(windows) {
+        "windows-x64"
+    } else if cfg!(target_os = "macos") {
+        "mac-os"
+    } else {
+        "linux"
+    }
+}
+
+#[cfg(windows)]
 fn java_home_candidates() -> Vec<PathBuf> {
     let program_files =
         std::env::var("ProgramFiles").unwrap_or_else(|_| "C:\\Program Files".into());
@@ -51,6 +85,26 @@ fn java_home_candidates() -> Vec<PathBuf> {
     roots
 }
 
+#[cfg(not(windows))]
+fn java_home_candidates() -> Vec<PathBuf> {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let mut roots = vec![
+        PathBuf::from("/usr/lib/jvm"),
+        PathBuf::from("/usr/lib64/jvm"),
+        PathBuf::from("/opt/java"),
+        PathBuf::from("/opt/jdk"),
+        PathBuf::from(&home).join(".jdks"),
+        PathBuf::from(&home).join(".sdkman").join("candidates").join("java"),
+        PathBuf::from(&home).join(".local").join("share").join("java"),
+        Paths::get().java,
+    ];
+    if let Ok(java_home) = std::env::var("JAVA_HOME") {
+        roots.push(PathBuf::from(java_home));
+    }
+    roots.retain(|root| root.exists());
+    roots
+}
+
 fn find_java_exes(root: &Path, depth: i32, out: &mut Vec<PathBuf>) {
     if depth < 0 {
         return;
@@ -69,7 +123,7 @@ fn find_java_exes(root: &Path, depth: i32, out: &mut Vec<PathBuf>) {
             .to_string_lossy()
             .eq_ignore_ascii_case("bin")
         {
-            let exe = path.join("java.exe");
+            let exe = path.join(java_bin_name());
             if exe.exists() {
                 out.push(exe);
             }
@@ -151,14 +205,15 @@ pub async fn scan(force: bool) -> Vec<Value> {
         }
     }
     let mut paths: Vec<PathBuf> = Vec::new();
-    if let Ok(output) = tokio::process::Command::new("where")
+    let locator = if cfg!(windows) { "where" } else { "which" };
+    if let Ok(output) = tokio::process::Command::new(locator)
         .arg("java")
         .output()
         .await
     {
         for line in String::from_utf8_lossy(&output.stdout).lines() {
             let line = line.trim();
-            if line.to_ascii_lowercase().ends_with("java.exe") {
+            if is_java_exe(Path::new(line)) {
                 paths.push(PathBuf::from(line));
             }
         }
@@ -267,10 +322,11 @@ async fn download_mojang_runtime(
     stage: &mut (dyn FnMut(&str) + Send),
 ) -> Result<Value, String> {
     let index = fetch_json(MOJANG_RUNTIME_ALL).await?;
+    let target_key = mojang_target_key();
     let targets = index
-        .get("windows-x64")
+        .get(target_key)
         .and_then(Value::as_object)
-        .ok_or("В индексе Mojang нет windows-x64")?;
+        .ok_or_else(|| format!("В индексе Mojang нет {target_key}"))?;
     let mut options: Vec<(i64, String, String)> = Vec::new();
     for (_target, entries) in targets {
         if let Some(items) = entries.as_array() {
@@ -366,6 +422,18 @@ async fn download_mojang_runtime(
             stage(&format!("{stage_name} — {}%", percent(done, all)));
         })
         .await?;
+        #[cfg(unix)]
+        if entry
+            .get("executable")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(
+                &target_path,
+                std::fs::Permissions::from_mode(0o755),
+            );
+        }
         downloaded += 1;
         if downloaded % 20 == 0 {
             stage(&format!(
@@ -380,8 +448,8 @@ async fn download_mojang_runtime(
     find_java_exes(&dest, 6, &mut found);
     let exe = found
         .into_iter()
-        .find(|p| p.to_string_lossy().ends_with("bin\\java.exe"))
-        .ok_or("В JRE от Mojang нет bin\\java.exe")?;
+        .find(|p| is_java_exe(p))
+        .ok_or("В JRE от Mojang нет java")?;
     let info = resolve_one(&exe)
         .await
         .ok_or("Загруженная Java не запускается")?;
@@ -394,8 +462,15 @@ async fn download_temurin(
     major: i64,
     stage: &mut (dyn FnMut(&str) + Send),
 ) -> Result<Value, String> {
+    let os = if cfg!(windows) {
+        "windows"
+    } else if cfg!(target_os = "macos") {
+        "mac"
+    } else {
+        "linux"
+    };
     let url = format!(
-        "https://api.adoptium.net/v3/assets/latest/{major}/hotspot?architecture=x64&image_type=jre&os=windows&vendor=eclipse"
+        "https://api.adoptium.net/v3/assets/latest/{major}/hotspot?architecture=x64&image_type=jre&os={os}&vendor=eclipse"
     );
     let assets = fetch_json(&url).await?;
     let asset = assets
@@ -436,22 +511,57 @@ async fn download_temurin(
             }
         }
     }
-    let base = name.trim_end_matches(".zip");
+    let base = name
+        .trim_end_matches(".zip")
+        .trim_end_matches(".tar.gz");
     let dest = Paths::get().java.join(base);
     stage(&format!("Распаковка Java {major}"));
-    extract_zip_all(&zip_path, &dest)?;
+    std::fs::create_dir_all(&dest).map_err(|e| e.to_string())?;
+    extract_java_archive(&zip_path, &dest)?;
     let mut found = Vec::new();
     find_java_exes(&dest, 6, &mut found);
     let exe = found
         .into_iter()
-        .find(|p| p.to_string_lossy().ends_with("bin\\java.exe"))
-        .ok_or("В архиве Java нет bin\\java.exe")?;
+        .find(|p| is_java_exe(p))
+        .ok_or("В архиве Java нет java")?;
     let info = resolve_one(&exe)
         .await
         .ok_or("Распакованная Java не запускается")?;
     let mut info = info;
     info["auto"] = json!(true);
     Ok(info)
+}
+
+fn extract_java_archive(archive: &Path, dest: &Path) -> Result<(), String> {
+    let name = archive
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if name.ends_with(".zip") {
+        return extract_zip_all(archive, dest);
+    }
+    extract_tar(archive, dest)
+}
+
+#[cfg(unix)]
+fn extract_tar(archive: &Path, dest: &Path) -> Result<(), String> {
+    let status = std::process::Command::new("tar")
+        .arg("-xf")
+        .arg(archive)
+        .arg("-C")
+        .arg(dest)
+        .status()
+        .map_err(|e| format!("tar: {e}"))?;
+    if !status.success() {
+        return Err("Не удалось распаковать архив Java".into());
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn extract_tar(_archive: &Path, _dest: &Path) -> Result<(), String> {
+    Err("Неподдерживаемый формат архива Java".into())
 }
 
 fn percent(done: u64, total: u64) -> u64 {
