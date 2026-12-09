@@ -49,7 +49,8 @@ jobs:
           $tag = "${{ env.RELEASE_TAG }}".TrimStart('v')
           $exe = Get-ChildItem "src-tauri\target\release\bundle\nsis\*setup.exe" | Select-Object -First 1
           $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
-          $url = "https://github.com/${{ github.repository }}/releases/download/${{ env.RELEASE_TAG }}/$($exe.Name)"
+          $name = [uri]::EscapeDataString($exe.Name)
+          $url = "https://github.com/${{ github.repository }}/releases/download/${{ env.RELEASE_TAG }}/$name"
           $json = [ordered]@{
             version = $tag
             url     = $url
