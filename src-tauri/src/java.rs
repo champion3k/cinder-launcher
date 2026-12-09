@@ -257,20 +257,28 @@ pub async fn ensure(
     explicit_path: Option<&str>,
     stage: &mut (dyn FnMut(&str) + Send),
 ) -> Result<Value, String> {
+    let required = if major > 0 { major } else { 21 };
     if let Some(explicit) = explicit_path.filter(|p| !p.trim().is_empty()) {
         let path = PathBuf::from(explicit);
         if path.exists() {
             if let Some(info) = resolve_one(&path).await {
-                let mut info = info;
-                info["auto"] = json!(false);
-                return Ok(info);
+                let found = info
+                    .get("majorVersion")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0);
+                if found == required || (required >= 16 && found > required) {
+                    let mut info = info;
+                    info["auto"] = json!(false);
+                    return Ok(info);
+                }
+                stage(&format!(
+                    "Java {found} не подходит для Java {required} — ищу подходящую"
+                ));
+            } else {
+                stage("Указанная Java не запускается — ищу другую");
             }
-            return Err(
-                "Указанная Java не запускается. Проверьте путь в настройках.".into(),
-            );
         }
     }
-    let required = if major > 0 { major } else { 21 };
     stage(&format!("Поиск Java {required}"));
     let list = scan(false).await;
     if let Some(exact) = list

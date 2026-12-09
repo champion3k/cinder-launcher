@@ -795,6 +795,7 @@ pub async fn install_instance(id: &str, emit: &Emit) -> Result<Value, String> {
                 .map(|p| p.to_string())
         });
     let java_info = java::ensure(java_major, explicit.as_deref(), &mut |stage| {
+        emit_log(emit, stage);
         emit_progress(emit, stage, 0, 0);
     })
     .await?;
