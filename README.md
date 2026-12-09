@@ -26,7 +26,6 @@
   <a href="https://github.com/champion3k/cinder-launcher/releases/latest">
     <img src="https://img.shields.io/badge/Скачать-CINDER%20LAUNCHER%202.6.0-E2591F?style=for-the-badge&logo=windows11&logoColor=white" alt="Скачать" />
   </a>
-  <img src="https://img.shields.io/github/v/release/champion3k/cinder-launcher?label=%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F&color=5FB87A" alt="версия" />
 </p>
 
 <p align="center">
