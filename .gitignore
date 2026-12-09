@@ -5,4 +5,4 @@ src-tauri/target/
 *.log
 .DS_Store
 
-.github/workflows/
+

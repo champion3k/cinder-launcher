@@ -1,0 +1,131 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to upload to (e.g. v2.6.0)'
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build (release + NSIS)
+        run: npm run build
+
+      - name: Make latest.json
+        shell: pwsh
+        run: |
+          $tag = "${{ env.RELEASE_TAG }}".TrimStart('v')
+          $exe = Get-ChildItem "src-tauri\target\release\bundle\nsis\*setup.exe" | Select-Object -First 1
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
+          $url = "https://github.com/${{ github.repository }}/releases/download/${{ env.RELEASE_TAG }}/$($exe.Name)"
+          $json = [ordered]@{
+            version = $tag
+            url     = $url
+            sha256  = $hash
+            notes   = "CINDER LAUNCHER $tag"
+          }
+          Set-Content -Path latest.json -Value ($json | ConvertTo-Json) -Encoding utf8
+          Get-Content latest.json
+
+      - name: Publish Windows assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          files: |
+            src-tauri/target/release/bundle/nsis/*setup.exe
+            latest.json
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            rpm
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build (release + deb/appimage/rpm)
+        run: npm run build
+
+      - name: Package portable tarball
+        run: |
+          version="${RELEASE_TAG#v}"
+          mkdir -p dist
+          cp src-tauri/target/release/cinder-launcher dist/
+          cp packaging/cinder-launcher.desktop dist/
+          cp src-tauri/icons/icon.png dist/cinder-launcher.png
+          cp LICENSE dist/
+          tar -czf "dist/cinder-launcher-${version}-linux-x86_64.tar.gz" -C dist cinder-launcher cinder-launcher.desktop cinder-launcher.png LICENSE
+          ls -lh dist
+
+      - name: Publish Linux assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          files: |
+            dist/*.tar.gz
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/rpm/*.rpm
