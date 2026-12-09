@@ -19,15 +19,15 @@
   <img src="https://img.shields.io/badge/установщик-4.6%20МБ-5FB87A" alt="installer size" />
   <img src="https://img.shields.io/badge/холодный%20старт-~0.3%20с-E2591F" alt="cold start" />
   <img src="https://img.shields.io/badge/лицензия-MIT-5FB87A" alt="MIT" />
-  <img src="https://img.shields.io/github/downloads/champion3k/cinder-launcher/total?label=скачиваний&color=E2591F&logo=github" alt="downloads" />
+  <img src="https://img.shields.io/github/downloads/champion3k/cinder-launcher/total?label=%D1%81%D0%BA%D0%B0%D1%87%D0%B8%D0%B2%D0%B0%D0%BD%D0%B8%D0%B9&color=E2591F&logo=github" alt="downloads" />
 </p>
 
 <p align="center">
   <a href="https://github.com/champion3k/cinder-launcher/releases/latest">
     <img src="https://img.shields.io/badge/Скачать-CINDER%20LAUNCHER%202.6.0-E2591F?style=for-the-badge&logo=windows11&logoColor=white" alt="Скачать" />
   </a>
-  <img src="https://img.shields.io/github/v/release/champion3k/cinder-launcher?label=версия&color=5FB87A" alt="версия" />
-  <img src="https://img.shields.io/github/downloads/champion3k/cinder-launcher/latest/total?label=скачиваний%20последней" alt="downloads latest" />
+  <img src="https://img.shields.io/github/v/release/champion3k/cinder-launcher?label=%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F&color=5FB87A" alt="версия" />
+  <img src="https://img.shields.io/github/downloads/champion3k/cinder-launcher/latest/total?label=%D1%81%D0%BA%D0%B0%D1%87%D0%B8%D0%B2%D0%B0%D0%BD%D0%B8%D0%B9%20%D0%BF%D0%BE%D1%81%D0%BB%D0%B5%D0%B4%D0%BD%D0%B5%D0%B9" alt="downloads latest" />
 </p>
 
 <p align="center">
