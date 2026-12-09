@@ -1,0 +1,8 @@
+node_modules/
+out/
+release/
+src-tauri/target/
+*.log
+.DS_Store
+
+.github/workflows/
